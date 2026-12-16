@@ -12,83 +12,157 @@ from plate_formats import get_plate_format
 
 _STYLE = """<style>
 .tmm-plate-preview {
-  width:100%; max-width:660px; box-sizing:border-box;
+  width:100%; min-width:0; max-width:660px; box-sizing:border-box;
   margin:12px 0 24px; padding:20px 22px 18px;
-  border:1px solid #e3e3e9; border-radius:16px; background:#fafafb;
-  color:#373341; font-family:inherit;
+  border:1px solid #d8e1dc; border-radius:16px; background:#fafbf8;
+  color:#20352f; font-family:inherit; font-size:.9rem; line-height:1.5;
+  --tmm-target:2.25rem;
 }
 .tmm-plate-preview * {box-sizing:border-box;}
 .tmm-plate-embedded {max-width:none; margin:0; padding:0; border:0; border-radius:0; background:transparent;}
 .tmm-plate-heading {font-size:.95rem; font-weight:600; margin:0 0 4px;}
-.tmm-plate-caption {font-size:.8rem; color:#686473; margin:0 0 16px; line-height:1.5;}
-.tmm-plate-notice {
-  font-size:.8rem; line-height:1.5; margin:0 0 16px; padding:9px 12px;
-  border-radius:8px; background:#fff2d6; color:#694a12; overflow-wrap:anywhere;
+.tmm-plate-caption {color:#435950; margin:0 0 .5rem;}
+.tmm-table-view {margin:0 0 .75rem;}
+.tmm-table-view summary {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.25rem .6rem;
+  cursor:pointer; padding:.55rem .75rem; list-style:none; border-radius:.5rem;
+  border:1px solid #acbfb7; background:#fff; color:#195f54; font-weight:600;
+}
+.tmm-table-view summary::-webkit-details-marker {display:none;}
+.tmm-table-view summary::before {
+  content:""; width:.5rem; height:.5rem; margin-inline:.1rem;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(-45deg);
+}
+.tmm-table-view[open] summary::before {transform:rotate(45deg);}
+.tmm-table-view summary:hover {background:#edf4ef;}
+.tmm-table-view summary span {margin-left:auto; font-weight:400; color:#435950;}
+.tmm-table-view[open] + .tmm-visual {display:none;}
+.tmm-table-scroll {max-height:24rem; overflow:auto; margin-top:.5rem;}
+.tmm-table-scroll table {width:100%; table-layout:fixed; border-spacing:0; text-align:left;}
+.tmm-table-scroll :is(th,td) {
+  padding:.5rem .75rem; border-bottom:1px solid #d8e1dc; vertical-align:top;
+  white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.tmm-table-scroll th:first-child {width:5rem;}
+.tmm-table-scroll thead th {position:sticky; top:0; background:#e6efea;}
+.tmm-table-scroll tbody tr:nth-child(even) {background:#f3f6f3;}
+.tmm-plate-scroll {
+  overflow-x:auto; padding:.375rem; scroll-padding-inline:2.25rem .375rem;
 }
 .tmm-plate-grid {
-  display:grid; grid-template-columns:20px repeat(var(--tmm-columns),minmax(0,1fr));
-  max-width:var(--tmm-grid-width); margin-inline:auto;
-  gap:12px 10px; align-items:center; justify-items:center;
+  min-width:calc(1.5rem + var(--tmm-columns) * (var(--tmm-target) + .625rem));
+  max-width:var(--tmm-grid-width); margin-inline:auto; display:grid; row-gap:.75rem;
 }
-.tmm-plate-axis {font-size:.78rem; font-weight:600; color:#746f7b;}
+.tmm-plate-row {
+  display:grid; grid-template-columns:1.5rem repeat(var(--tmm-columns),minmax(0,1fr));
+  gap:.625rem; align-items:center; justify-items:center;
+}
+.tmm-plate-axis {font-weight:600; color:#435950;}
+.tmm-plate-axis:first-child {
+  position:sticky; left:0; z-index:1; width:100%; text-align:center; background:#fafbf8;
+}
+.tmm-cell {width:100%;}
 .tmm-well {
-  position:relative; width:100%; max-width:var(--tmm-well-size); aspect-ratio:1;
-  border-radius:50%; border:1px solid #dfe0e6;
-  background:#ececf0;
+  position:relative; display:block; width:100%; aspect-ratio:1; border-radius:50%;
+  margin:0; padding:0; font:inherit; color:#372451; appearance:none;
 }
-.tmm-well-empty {pointer-events:none;}
+.tmm-well-empty, .tmm-legend-empty {border:1px dashed #707e78; background:#fff;}
+.tmm-well-filled, .tmm-legend-dna {border:2px solid #64428b; background:#e6d9f7;}
+button.tmm-well {cursor:pointer;}
+button.tmm-well:hover {border-color:#143d35; border-width:3px;}
+.tmm-cell[aria-selected="true"] {
+  border-radius:.5rem; background:#dceae3; box-shadow:0 0 0 3px #dceae3, 0 0 0 4px #176859;
+}
+.tmm-plate-preview :is(button,summary,.tmm-table-scroll):focus-visible {
+  outline:3px solid #064ca3; outline-offset:2px;
+}
+.tmm-cell:has(:focus-visible) {background:transparent; box-shadow:none;}
 .tmm-dish-label {position:absolute; inset:0; display:grid; place-items:center; font-weight:600;}
-.tmm-well-filled {background:#dfd2f0; border-color:#cabbdf; outline:none;}
-.tmm-well-filled:hover, .tmm-well-filled:focus {
-  border-color:#9271b7; box-shadow:0 0 0 3px #eee6f6; z-index:2;
-}
 .tmm-well-marker {
   position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  color:#373341; font-size:1.4rem; line-height:1; pointer-events:none;
+  font-size:1.3rem; line-height:1; pointer-events:none;
 }
 .tmm-mass-symbol {font-family:Arial,"DejaVu Sans",sans-serif; line-height:1;}
 .tmm-number-badge {
   display:inline-flex; align-items:center; justify-content:center;
   min-width:1.6em; height:1.6em; padding:0 .15em;
-  border:1px solid currentColor; border-radius:50%; font-size:.7rem; font-weight:600;
+  border:1px solid currentColor; border-radius:50%; font-size:.8rem; font-weight:600;
 }
 .tmm-mass-explanation {
-  margin:16px 0 0; padding:12px; border:1px solid #dfe0e6; border-radius:8px;
-  background:#fff; color:#514b5a; font-size:.78rem; line-height:1.5;
+  margin:1rem 0 0; padding:.75rem; border:1px solid #d8e1dc; border-radius:.5rem;
+  background:#fff; color:#384d46; overflow-wrap:anywhere;
 }
 .tmm-mass-explanation p {margin:0 0 8px;}
-.tmm-mass-legend {list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:5px;}
+.tmm-plate-preview .tmm-mass-legend {list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:5px;}
 .tmm-mass-legend li {display:flex; align-items:center; gap:8px;}
 .tmm-mass-legend .tmm-mass-symbol {display:inline-flex; justify-content:center; width:1.3rem; flex-shrink:0; font-size:1rem;}
 .tmm-mass-legend .tmm-number-badge {flex-shrink:0;}
-.tmm-well-tooltip {
-  visibility:hidden; opacity:0; position:absolute; z-index:3;
-  bottom:calc(100% + 10px); left:50%; transform:translateX(-50%);
-  width:max-content; max-width:260px; padding:10px 12px; border-radius:9px;
-  background:#39313f; color:#fff; box-shadow:0 4px 16px #25143226;
-  font-size:.78rem; line-height:1.5; text-align:left; overflow-wrap:anywhere;
-  pointer-events:none;
+.tmm-plate-legend {
+  display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; margin-top:.8rem; color:#435950;
 }
-.tmm-well-filled:hover .tmm-well-tooltip,
-.tmm-well-filled:focus .tmm-well-tooltip {visibility:visible; opacity:1;}
-.tmm-well-left .tmm-well-tooltip {left:0; transform:none;}
-.tmm-well-right .tmm-well-tooltip {left:auto; right:0; transform:none;}
-.tmm-tooltip-well {display:block; font-weight:700; margin-bottom:3px; color:#e9dcf8;}
-.tmm-tooltip-component {display:block;}
-.tmm-plate-legend {display:flex; flex-wrap:wrap; gap:16px; margin-top:18px; font-size:.75rem; color:#686473;}
-.tmm-plate-legend span {display:inline-flex; align-items:center; gap:6px;}
-.tmm-legend-dot {width:10px; height:10px; border-radius:50%; display:inline-block;}
-.tmm-legend-dna {background:#dfd2f0; border:1px solid #cabbdf;}
-.tmm-legend-empty {background:#ececf0; border:1px solid #dfe0e6;}
-@media (max-width:480px) {
-  .tmm-plate-preview {padding:16px 12px;}
-  .tmm-plate-embedded {padding:0;}
-  .tmm-plate-grid {grid-template-columns:15px repeat(var(--tmm-columns),minmax(0,1fr)); gap:10px 6px;}
-  .tmm-well-tooltip {max-width:210px;}
-  .tmm-well-marker {font-size:var(--tmm-mobile-marker,1.15rem);}
-  .tmm-well-marker .tmm-number-badge {font-size:.6rem;}
+.tmm-plate-legend span {display:inline-flex; align-items:center; gap:.4rem;}
+.tmm-legend-dot {width:1rem; height:1rem; border-radius:50%; display:inline-block;}
+.tmm-well-details {
+  display:flex; flex-wrap:wrap; gap:.25rem 1rem; margin-top:.75rem; padding:.75rem 1rem;
+  color:#173c33; background:#e6efea; border-radius:.5rem;
+}
+.tmm-well-details span {flex:1 1 10rem; white-space:pre-wrap; overflow-wrap:anywhere;}
+@media (pointer:coarse) {
+  .tmm-plate-preview {--tmm-target:2.75rem;}
+}
+@media (forced-colors:active) {
+  .tmm-cell[aria-selected="true"] .tmm-well {outline:2px solid Highlight; outline-offset:2px;}
+  .tmm-plate-preview .tmm-cell button:focus-visible {outline:3px double Highlight;}
 }
 </style>"""
+
+# Scope listeners to this particular preview. Keep this script constant and read
+# displayed values only as plain text from the corresponding semantic table row.
+_SCRIPT = """<script>
+(() => {
+  const preview = document.currentScript.parentElement;
+  const grid = preview.querySelector(".tmm-plate-grid");
+  const wells = Array.from(grid.querySelectorAll("[data-well]"));
+  const columns = Number(grid.dataset.columns);
+  const rows = preview.querySelector("tbody").rows;
+  const panel = preview.querySelector(".tmm-well-details");
+  let selected = grid.querySelector('[tabindex="0"]');
+
+  function select(well) {
+    if (well === selected) return;
+    selected.tabIndex = -1;
+    selected.parentElement.setAttribute("aria-selected", "false");
+    selected = well;
+    selected.tabIndex = 0;
+    selected.parentElement.setAttribute("aria-selected", "true");
+    panel.querySelector("strong").textContent = "Well " + well.dataset.well;
+    panel.querySelector("span").textContent = rows[wells.indexOf(well)].cells[1].textContent;
+  }
+
+  grid.addEventListener("focusin", event => select(event.target));
+  grid.addEventListener("click", event => {
+    const well = event.target.closest("[data-well]");
+    if (well) well.focus();  // Tap/click does not always focus a button in Safari.
+  });
+  grid.addEventListener("keydown", event => {
+    if (event.altKey || event.metaKey || event.shiftKey) return;
+    const i = wells.indexOf(event.target);
+    const column = i % columns;
+    let next = i;
+    switch (event.key) {
+      case "ArrowLeft": if (column > 0) next--; break;
+      case "ArrowRight": if (column < columns - 1) next++; break;
+      case "ArrowUp": if (i >= columns) next -= columns; break;
+      case "ArrowDown": if (i + columns < wells.length) next += columns; break;
+      case "Home": next = event.ctrlKey ? 0 : i - column; break;
+      case "End": next = event.ctrlKey ? wells.length - 1 : i - column + columns - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    if (next !== i) wells[next].focus();
+  });
+})();
+</script>"""
 
 
 def _mass_text(mass) -> str:
@@ -140,55 +214,90 @@ def plate_preview_html(
         for group in groups for well in group["Wells"]
     } if show_markers else {}
 
-    caption = ("Choose a plate CSV to populate this preview." if long_df is None else
-               "Hover over or focus a purple well to see its plasmids and DNA masses.")
+    loaded = long_df is not None
+    selected = min(components, default=("A", 1))
     classes = "tmm-plate-preview tmm-plate-embedded" if embedded else "tmm-plate-preview"
     heading = ("Single well (dish) preview" if plate_type == 1 else f"{plate_format.label} plate preview")
     well_size = min(140, max(36, round(368 / len(plate_format.columns))))
     grid_width = min(616, 24 + len(plate_format.columns) * (well_size + 10))
-    style = (f"--tmm-columns:{len(plate_format.columns)};--tmm-well-size:{well_size}px;"
-             f"--tmm-grid-width:{grid_width}px;--tmm-mobile-marker:{'.85rem' if plate_type == 96 else '1.15rem'}")
+    style = f"--tmm-columns:{len(plate_format.columns)};--tmm-grid-width:{grid_width}px"
     parts = [_STYLE, f'<section class="{classes}" aria-label="{heading}" style="{style}">']
     if not embedded:
-        parts.append(f'<p class="tmm-plate-heading">{heading}</p>')
-    parts.append(f'<p class="tmm-plate-caption">{caption}</p>')
-    parts.append('<div class="tmm-plate-grid"><span aria-hidden="true"></span>')
+        parts.append(f'<h3 class="tmm-plate-heading">{heading}</h3>')
+
+    # Use identical row-major order and contents in the grid and table.
+    table_rows = []
+    details = ""
+    grid_role = 'role="grid" aria-label="Wells"' if loaded else 'aria-hidden="true"'
+    grid = [f'<div class="tmm-plate-grid" data-columns="{len(plate_format.columns)}" {grid_role}>',
+            '<div class="tmm-plate-row" role="row"><span class="tmm-plate-axis" '
+            'role="columnheader" aria-label="Row"></span>']
     for col in plate_format.columns:
-        parts.append(f'<span class="tmm-plate-axis" aria-hidden="true">{col}</span>')
+        grid.append(f'<span class="tmm-plate-axis" role="columnheader">{col}</span>')
+    grid.append('</div>')
     for row in plate_format.rows:
-        parts.append(f'<span class="tmm-plate-axis" aria-hidden="true">{row}</span>')
+        grid.append(f'<div class="tmm-plate-row" role="row"><span class="tmm-plate-axis" role="rowheader">{row}</span>')
         for col in plate_format.columns:
             well = f"{row}{col}"
-            amounts = components.get((row, col))
-            if not amounts:
+            if not loaded:
                 dish_label = '<span class="tmm-dish-label">A1</span>' if plate_type == 1 else ""
                 attributes = 'role="img" aria-label="Well A1. No DNA"' if plate_type == 1 else 'aria-hidden="true"'
-                parts.append(f'<div class="tmm-well tmm-well-empty" data-well="{well}" {attributes}>{dish_label}</div>')
+                grid.append(f'<div class="tmm-well tmm-well-empty" data-well="{well}" {attributes}>{dish_label}</div>')
                 continue
-            edge = ("" if plate_type == 1 else " tmm-well-left" if col <= len(plate_format.columns) / 3
-                    else " tmm-well-right" if col > len(plate_format.columns) * 2 / 3 else "")
-            entries = [f"{name}: {mass:.12g} ng" for name, mass in amounts.items()]
+
+            amounts = components.get((row, col), {})
+            entries = [f"{name}: {mass:.12g} ng" for name, mass in amounts.items()] or ["No DNA"]
             group = well_groups.get((row, col))
             marker_attributes = ""
             if group:
                 total = _mass_text(group["Total DNA_ng"])
                 entries.extend([f"Total DNA: {total} ng", f'{group_label} {group["Number"]} ({group["Symbol"]})'])
                 marker_attributes = f' data-mass-group="{group["Number"]}" data-total-dna="{total}"'
+            contents = escape("\n".join(entries))
+            table_rows.append(f'<tr><th scope="row">{well}</th><td>{contents}</td></tr>')
+            active = (row, col) == selected
+            if active:
+                details = (f'<div class="tmm-well-details"><strong>Well {well}</strong>'
+                           f'<span>{contents}</span></div>')
+            state = "filled" if amounts else "empty"
             accessible_text = escape(f"Well {well}. " + "; ".join(entries), quote=True)
-            parts.append(f'<div class="tmm-well tmm-well-filled{edge}" data-well="{well}" '
-                         f'tabindex="0" role="img" aria-label="{accessible_text}"{marker_attributes}>')
+            grid.append(f'<div class="tmm-cell" role="gridcell" aria-selected="{str(active).lower()}">'
+                        f'<button type="button" class="tmm-well tmm-well-{state}" data-well="{well}" '
+                        f'tabindex="{0 if active else -1}" aria-label="{accessible_text}"{marker_attributes}>')
             if plate_type == 1:
-                parts.append('<span class="tmm-dish-label" aria-hidden="true">A1</span>')
+                grid.append('<span class="tmm-dish-label" aria-hidden="true">A1</span>')
             if group:
-                parts.append('<span class="tmm-well-marker" aria-hidden="true">'
-                             + _marker_html(group["Symbol"], numbered) + '</span>')
-            parts.append(f'<span class="tmm-well-tooltip" aria-hidden="true"><span class="tmm-tooltip-well">{well}</span>')
-            parts.extend(f'<span class="tmm-tooltip-component">{escape(entry)}</span>' for entry in entries)
-            parts.append('</span></div>')
-    parts.append('</div><div class="tmm-plate-legend" aria-hidden="true">'
+                grid.append('<span class="tmm-well-marker" aria-hidden="true">'
+                            + _marker_html(group["Symbol"], numbered) + '</span>')
+            grid.append('</button></div>')
+        grid.append('</div>')
+    grid.append('</div>')
+
+    # The disclosure comes first so users can bypass the grid, including when
+    # scripting is unavailable. Collapsing the table restores the selected well.
+    if loaded:
+        count = f"{len(components)} of {plate_type} wells with DNA"
+        if plate_type == 1:
+            count = "DNA present" if components else "No DNA"
+        parts.append('<details class="tmm-table-view"><summary>Table view '
+                     f'<span>{count}</span>'
+                     '</summary><div class="tmm-table-scroll" tabindex="0" role="region" aria-label="All wells">'
+                     f'<table aria-label="{heading}"><thead><tr><th scope="col">Well</th>'
+                     '<th scope="col">Contents</th></tr></thead><tbody>')
+        parts.extend(table_rows)
+        parts.append('</tbody></table></div></details>')
+    parts.append('<div class="tmm-visual">')
+    if not loaded:
+        parts.append('<p class="tmm-plate-caption">Choose a plate CSV to populate this preview.</p>')
+    elif plate_type != 1:
+        parts.append('<p class="tmm-plate-caption">Select a well or use the arrow keys to see details below.</p>')
+    parts.append('<div class="tmm-plate-scroll">')
+    parts.extend(grid)
+    parts.append('</div><div class="tmm-plate-legend">'
                  '<span><i class="tmm-legend-dot tmm-legend-dna"></i>DNA present</span>'
                  '<span><i class="tmm-legend-dot tmm-legend-empty"></i>No DNA</span>'
                  '</div>')
+    parts.extend([details, '</div>'])
     if show_markers:
         if numbered:
             explanation = (f"This plate contains {len(groups)} total DNA mass sets. Numbered circle badges identify "
@@ -209,5 +318,7 @@ def plate_preview_html(
                            f' · {well_count} {"well" if well_count == 1 else "wells"}')
             parts.append(f'<li>{_marker_html(group["Symbol"], numbered)}<span>{description}</span></li>')
         parts.append('</ul></aside>')
+    if loaded:
+        parts.append(_SCRIPT)
     parts.append('</section>')
     return "".join(parts)

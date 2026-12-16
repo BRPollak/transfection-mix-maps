@@ -1,3 +1,40 @@
+# v1.1.0 release verification
+
+December 16, 2026 · Apple Silicon · macOS 14 or later
+
+- All **531 tests passed**, including the macOS installer policy test.
+  The offline lockfile and Git whitespace checks passed.
+- The final app's 15 application files matched the tested candidate apart
+  from the release version. The standard launcher uses the existing app
+  identifier and settings location. The Preview app remains separate.
+- The isolated Python 3.12.13 environment contained 49 locked production
+  dependencies. Both bundled interface checks passed using synthetic state
+  across all six layouts. The checks covered per-file saves, repeat copies,
+  progress, folder changes and preservation of generated previews.
+- The [release assets](https://github.com/BRPollak/transfection-mix-maps/releases/tag/v1.1.0)
+  include the installer, SHA-256 checksum and verification metadata.
+  The app uses an ad hoc signature. The package is unsigned and the app
+  has not been notarized.
+
+The hands-on interface checks below used the release candidate. Live Google
+authorization, VoiceOver, physical touch devices and native Excel printing
+were outside the automated release checks.
+
+## v1.1.0rc1 local preview
+
+- The non-installer suite passed **530 tests** with one installer test
+  deselected. It covers the existing workbook regressions, preview markup,
+  file selection, Google status, per-folder progress, retries, template
+  availability and preview packaging.
+- Local browser checks used synthetic inputs and a simulated Google
+  connection. They covered workflow links, Help, the table alternative,
+  keyboard entry and exit, arrow keys, Home and End, narrow-screen scrolling,
+  error recovery and save controls. At 320 CSS pixels wide the 96-well
+  layout retained 36-pixel targets with scrolling inside the preview.
+- Full VoiceOver testing, live Google authorization and physical touch-device
+  testing remain manual checks. The local preview is ad hoc signed.
+  No public release, installation or deployment is part of these checks.
+
 # v1.0.5 source verification
 
 Verified October 8, 2026. This is a source-only update for CSV column validation

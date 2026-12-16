@@ -24,6 +24,10 @@ class PlatePickerError(NativeDialogError):
     """The native plate chooser could not return an existing CSV file."""
 
 
+class PlatePickerTimeout(PlatePickerError):
+    """The chooser closed before the user submitted a new selection."""
+
+
 # AppKit activates the dialog's own process; it does not control Finder or
 # System Events and therefore does not ask for permission to automate them.
 # The path is a process argument, never interpolated into AppleScript code.
@@ -36,7 +40,7 @@ on run argv
     dialogApp's setActivationPolicy:1
     dialogApp's activateIgnoringOtherApps:true
     set folderPanel to current application's NSOpenPanel's openPanel()
-    folderPanel's setTitle:"Save Excel files to"
+    folderPanel's setTitle:"Choose save folder"
     folderPanel's setMessage:"Choose the folder for your Excel mix maps."
     folderPanel's setPrompt:"Choose folder"
     folderPanel's setCanChooseDirectories:true
@@ -61,9 +65,9 @@ on run argv
     dialogApp's setActivationPolicy:1
     dialogApp's activateIgnoringOtherApps:true
     set filePanel to current application's NSOpenPanel's openPanel()
-    filePanel's setTitle:"Choose plate CSV"
-    filePanel's setMessage:"Choose an existing plate CSV. Excel files will save beside it by default."
-    filePanel's setPrompt:"Choose CSV"
+    filePanel's setTitle:"Replace plate CSV"
+    filePanel's setMessage:"Choose one CSV to replace the selected layout."
+    filePanel's setPrompt:"Replace"
     filePanel's setCanChooseDirectories:false
     filePanel's setCanChooseFiles:true
     filePanel's setAllowsMultipleSelection:false
@@ -144,7 +148,8 @@ def _run_picker(script: str, current_folder: str,
             timeout=300,
         )
     except subprocess.TimeoutExpired as exc:
-        raise error_class(
+        timeout_error = PlatePickerTimeout if error_class is PlatePickerError else error_class
+        raise timeout_error(
             f"The {dialog_name} closed after five minutes. Click "
             f"'{button_label}' again to make your selection."
         ) from exc
@@ -176,15 +181,15 @@ def choose_output_folder(current_folder: str) -> str | None:
     directories. The caller should persist it only when a path is returned.
     """
     selected = _run_picker(_CHOOSE_FOLDER_SCRIPT, current_folder,
-                           FolderPickerError, "folder chooser", "Save Excel files to")
+                           FolderPickerError, "folder chooser", "Choose save folder")
     if not selected:
         return None
     try:
         folder = Path(selected)
         if not folder.is_absolute() or not folder.is_dir():
             raise FolderPickerError(
-                "The selected folder is no longer available. Click 'Save Excel "
-                "files to' again and choose an existing folder."
+                "The selected folder is no longer available. Click 'Choose save "
+                "folder' again and choose an existing folder."
             )
         return str(folder)
     except (OSError, ValueError) as exc:
@@ -201,7 +206,7 @@ def choose_plate_file(current_folder: str) -> str | None:
     output directory. This function creates no files or directories.
     """
     selected = _run_picker(_CHOOSE_PLATE_SCRIPT, current_folder,
-                           PlatePickerError, "plate file chooser", "Choose plate CSV")
+                           PlatePickerError, "plate file chooser", "Replace")
     if not selected:
         return None
     try:
@@ -209,7 +214,7 @@ def choose_plate_file(current_folder: str) -> str | None:
         if not plate.is_absolute() or not plate.is_file() or plate.suffix.lower() != ".csv":
             raise PlatePickerError(
                 "The selected plate must be an existing CSV file. Click "
-                "'Choose plate CSV' again and select a .csv file."
+                "'Replace' again and select a .csv file."
             )
         return str(plate)
     except (OSError, ValueError) as exc:

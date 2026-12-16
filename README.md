@@ -1,34 +1,41 @@
-# Transfection Mix Maps · v1.0.5
+# Transfection Mix Maps · v1.1.0
 
 Create Excel transfection mix maps for **LT1** or **L2000** from plate-layout
 CSVs and DNA concentrations in Google Sheets. Preview up to five plates and
 save a separate workbook for each one.
 
-**v1.0.5** rejects unmatched DNA mass columns and duplicate plasmid slot
-columns, and preserves complete stock names on printable mix maps. This is
-a source update; no v1.0.5 installer has been built or published.
-See [BUILDING.md](BUILDING.md) to run from source.
+## Install or update v1.1.0
 
-The available **v1.0.3** installer includes all six plate types and printable
-Excel maps with bold well identifiers, grayscale styling, and pipette-aware
-volume rounding. It is self-contained for Apple Silicon Macs running macOS 14
-or later and includes Python and all dependencies. It does not include the
-v1.0.4 Google connection fixes or v1.0.5 CSV and printed-name fixes.
+Requires Apple Silicon and macOS 14 or later. Python and all dependencies
+are included.
 
-## Install or update v1.0.3
-
-1. [Download the v1.0.3 installer](https://github.com/BRPollak/transfection-mix-maps/releases/download/v1.0.3/Transfection-Mix-Maps-1.0.3-arm64.pkg).
+1. [Download the v1.1.0 installer](https://github.com/BRPollak/transfection-mix-maps/releases/download/v1.1.0/Transfection-Mix-Maps-1.1.0-arm64.pkg).
 2. Quit **Transfection Mix Maps** if it is running.
 3. Open the `.pkg` and follow the Installer prompts.
 4. Open **Transfection Mix Maps** from **Applications**.
 
 Updating replaces the app and keeps your saved Google connection and preferences.
-Keep the small launcher window open while using the app in your browser. Quit
-through that window when finished; closing the browser tab alone leaves it running.
+Choose **Keep Running** to minimize the launcher while working in your
+browser. Quit from the launcher when finished. Closing the browser tab alone
+leaves the app running.
+
+[SHA-256 checksum](https://github.com/BRPollak/transfection-mix-maps/releases/download/v1.1.0/Transfection-Mix-Maps-1.1.0-arm64.pkg.sha256) · [Release notes](https://github.com/BRPollak/transfection-mix-maps/releases/tag/v1.1.0)
 
 The installer is unsigned, and the app uses an ad hoc signature. It is not
 Developer ID signed or notarized. If macOS blocks it, follow
 [Apple's instructions for opening an app you trust](https://support.apple.com/102445).
+
+## What’s new
+
+Use the four step links to navigate the workspace, replace individual CSVs
+and track each saved workbook. Try the [sample CSV](tests/fixtures/plate.csv)
+before signing in. Tab into the preview, move between wells with the arrow
+keys, or open **Table view**. **Help & templates** in the browser and **Help**
+in the Mac launcher offer a guide and blank templates.
+
+This installer also includes the Google connection improvements from v1.0.4
+and CSV validation and printed-name fixes from v1.0.5. See the
+[quick guide](HELP.md) or [changelog](CHANGELOG.md).
 
 ## Connect Google Sheets
 
@@ -53,7 +60,7 @@ The app requests read-only Sheets access and remembers your sign-in and Sheet.
 Refresh concentrations after changing the Sheet. Generation uses the displayed
 saved concentrations; data older than 24 hours requires confirmation before use.
 
-In **v1.0.4**, a temporary Google or network problem leaves your saved sign-in
+A temporary Google or network problem leaves your saved sign-in
 in place so you can retry. If the signed-in account cannot access your Sheet,
 press **Change Google account** and choose an account with access in Google's
 account chooser. After a successful account change, confirm the Sheet and
@@ -155,18 +162,19 @@ A2,Plasmid A,150
 2. Select **Plate type**, then press **Choose plate CSVs…** and select one to five
    files. The same plate type applies to every selected CSV. Use Command-click
    or Shift-click for multiple files. Switch the preview's filename dropdown to
-   inspect each plate; hover over a populated well to see its DNA contents.
+   inspect each plate. Use **Replace** to reload one CSV, or **Remove** to
+   take it out of the batch. Select a well to see its details below the grid.
 3. Choose **LT1** or **L2000** and review the reagent settings. The same settings
    apply to every selected plate.
 4. Check the save folder. One plate selects its CSV's folder automatically.
-   For multiple plates, press **Save Excel files to…** and choose an existing folder.
+   For multiple plates, press **Choose save folder…** and choose an existing folder.
 5. Press **Generate** to prepare the workbooks and review the results.
    **Generating does not save any Excel files.**
-6. Press **Download LT1 workbook** or **Download L2000 workbook** for each result.
-   **Download saves to the selected folder.** Each save uses a unique filename
-   to preserve existing files.
+6. Use **Save workbook** beside the corresponding CSV. Each row shows its
+   save status. **Save another copy** preserves previous files. A failed
+   save can be retried without regenerating.
 
-You can choose or change the save folder after generating. Download is available
+You can choose or change the save folder after generating. Saving is available
 once a folder is selected. Changing plate type, plate files, concentrations, or
 reagent settings requires generating again. Changing plate type retains your
 chosen CSVs and immediately checks them against the new geometry. If validation

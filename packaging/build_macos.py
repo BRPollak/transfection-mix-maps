@@ -11,6 +11,7 @@ import hashlib
 import importlib.metadata
 import json
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -23,15 +24,42 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 from app_version import VERSION
 
-APP_FILES = ["app.py", "app_version.py", "core.py", "sources.py", "native_dialogs.py",
+APP_FILES = ["app.py", "app_version.py", "core.py", "sources.py", "native_dialogs.py", "results_ui.py",
              "workflow.py", "plate_preview.py", "plate_formats.py", "launch.py", ".streamlit/config.toml",
-             "assets/mix-maps-icon.png"]
+             "assets/mix-maps-icon.png", "HELP.md", "examples/48-well-plate-layout.csv",
+             "examples/google-sheets-stocks-template.xlsx"]
 DEV_FILES = {"_virtualenv.pth", "_virtualenv.py", "_pytest", "pytest", "pluggy", "iniconfig", "py.py"}
 DEV_PREFIXES = ("pytest-", "pluggy-", "iniconfig-")
-APP_NAME = "Transfection Mix Maps.app"
+PRODUCT_NAME = "Transfection Mix Maps"
+APP_NAME = PRODUCT_NAME + ".app"
 BUNDLE_ICON = "mix-maps.icns"
 BUNDLE_ID = "edu.uscd.brpollak.transfection-mix-maps"
 PACKAGE_ID = BUNDLE_ID + ".installer"
+
+
+def bundle_info(*, preview=False):
+    """Keep the full display version while giving macOS numeric version fields."""
+    match = re.fullmatch(r"(\d+\.\d+\.\d+)(?:rc\d+)?", VERSION)
+    if not match:
+        raise ValueError(f"Expected a numeric release or release candidate, got {VERSION!r}.")
+    name = PRODUCT_NAME + (" Preview" if preview else "")
+    return {
+        "CFBundleName": name,
+        "CFBundleDisplayName": name,
+        "CFBundleIdentifier": BUNDLE_ID + (".preview" if preview else ""),
+        "CFBundleExecutable": "MixMaps",
+        "CFBundleIconFile": BUNDLE_ICON,
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": match[1],
+        "CFBundleVersion": match[1],
+        "MixMapsDisplayVersion": VERSION,
+        "MixMapsPreview": preview,
+        "LSMinimumSystemVersion": "14.0",
+        "LSArchitecturePriority": ["arm64"],
+        "NSHighResolutionCapable": True,
+        "NSPrincipalClass": "NSApplication",
+        "NSHumanReadableCopyright": "Benjamin Pollak",
+    }
 
 
 def ignore(directory, names):
@@ -122,7 +150,11 @@ def finish_package(staging, dmg=None, pkg=None):
     app = staging / APP_NAME
     resources = app / "Contents" / "Resources"
     info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
-    if info["CFBundleIdentifier"] != BUNDLE_ID or info["CFBundleShortVersionString"] != VERSION:
+    expected = bundle_info()
+    if any(info.get(key) != expected[key] for key in (
+        "CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion",
+        "MixMapsDisplayVersion", "MixMapsPreview",
+    )):
         raise RuntimeError("The staged app identity/version does not match this source.")
     bundled_files = {str(p.relative_to(resources / "app"))
                      for p in (resources / "app").rglob("*") if p.is_file()}
@@ -160,14 +192,19 @@ def main():
     parser.add_argument("--staging", type=Path, required=True)
     parser.add_argument("--dmg", type=Path)
     parser.add_argument("--pkg", type=Path, help="Installer that replaces the app in /Applications")
+    parser.add_argument("--preview", action="store_true",
+                        help="Build a separate local Preview app with --bundle-only. Uses its own settings and log.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--bundle-only", action="store_true")
     modes.add_argument("--package-only", action="store_true")
     args = parser.parse_args()
+    if args.preview and (not args.bundle_only or args.dmg or args.pkg):
+        parser.error("--preview requires --bundle-only and cannot create installers or disk images.")
     if not args.bundle_only and not (args.dmg or args.pkg):
         parser.error("Specify --pkg and/or --dmg, or --bundle-only.")
     staging = args.staging.resolve()
-    app = staging / APP_NAME
+    plist = bundle_info(preview=args.preview)
+    app = staging / (plist["CFBundleName"] + ".app")
     outputs = [p.resolve() for p in (args.dmg, args.pkg) if p]
     if any(p.exists() for p in outputs):
         parser.error("Build output already exists; use a new filename.")
@@ -243,21 +280,6 @@ def main():
     for path in resources.rglob("*"):
         if path.is_symlink() and not path.resolve().is_relative_to(resources):
             raise RuntimeError(f"Nonportable symlink: {path}")
-    plist = {
-        "CFBundleName": "Transfection Mix Maps",
-        "CFBundleDisplayName": "Transfection Mix Maps",
-        "CFBundleIdentifier": BUNDLE_ID,
-        "CFBundleExecutable": "MixMaps",
-        "CFBundleIconFile": BUNDLE_ICON,
-        "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": VERSION,
-        "CFBundleVersion": VERSION,
-        "LSMinimumSystemVersion": "14.0",
-        "LSArchitecturePriority": ["arm64"],
-        "NSHighResolutionCapable": True,
-        "NSPrincipalClass": "NSApplication",
-        "NSHumanReadableCopyright": "Benjamin Pollak",
-    }
     with (app / "Contents" / "Info.plist").open("wb") as handle:
         plistlib.dump(plist, handle)
     run("/usr/bin/xcrun", "swiftc", "-swift-version", "5", "-O",

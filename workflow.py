@@ -1,4 +1,4 @@
-"""Generate plate workbooks in memory and save them only on explicit download."""
+"""Generate plate workbooks in memory and save them only on explicit request."""
 from __future__ import annotations
 
 import hashlib
@@ -196,14 +196,14 @@ def save_artifact(artifact, output_dir):
     if not output_dir or not str(output_dir).strip():
         raise core.MixMapError(
             "Choose an existing output folder",
-            fixes=["Use Save Excel files to to select a folder before downloading."],
+            fixes=["Click ‘Choose save folder’ before saving."],
         )
     root = Path(output_dir).expanduser().resolve()
     if not root.is_dir():
         raise core.MixMapError(
             "Choose an existing output folder",
             details=[str(root)],
-            fixes=["Use Save Excel files to to select a folder that already exists on your Mac."],
+            fixes=["Click ‘Choose save folder’ and select an existing folder on your Mac."],
         )
     name = artifact.get("name")
     if (not isinstance(name, str) or not name.strip() or name in {".", ".."}
@@ -211,7 +211,7 @@ def save_artifact(artifact, output_dir):
             or not isinstance(artifact.get("bytes"), bytes)):
         raise core.MixMapError(
             "The generated workbook is unavailable",
-            fixes=["Generate the mix map again before downloading."],
+            fixes=["Generate the mix map again before saving."],
         )
 
     temp = None

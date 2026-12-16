@@ -1,3 +1,4 @@
+from html import escape
 from html.parser import HTMLParser
 from io import BytesIO
 from pathlib import Path
@@ -37,6 +38,7 @@ def test_initial_preview_has_all_48_wells_without_interactions():
         assert "title" not in attrs
         assert "aria-label" not in attrs
     assert not any(attrs.get("class") == "tmm-well-tooltip" for _, attrs in preview.elements)
+    assert not any(tag in ("button", "script", "details") for tag, _ in preview.elements)
     assert not preview.with_class("tmm-well-marker")
     assert not preview.with_class("tmm-mass-explanation")
 
@@ -60,17 +62,63 @@ def test_long_layout_combines_repeated_plasmids_and_normalizes_well_ids():
     preview = PreviewParser(plate_preview_html(long, wells))
     assert preview.wells["A1"]["aria-label"] == "Well A1. A: 75 ng; B: 12.5 ng"
     assert "tmm-well-empty" in preview.wells["F8"]["class"]
-    assert "tabindex" not in preview.wells["F8"]
+    assert preview.wells["F8"]["tabindex"] == "-1"
+    assert preview.wells["F8"]["aria-label"] == "Well F8. No DNA"
 
 
-def test_plasmid_html_is_escaped_in_tooltips_and_accessible_labels():
-    name = '<script>alert("DNA")</script> & plasmid'
+@pytest.mark.parametrize("name", [
+    '<script>alert("DNA")</script> & plasmid',
+    '"></button></td><img src="missing" onerror="alert(1)">',
+    '</script><script src="https://example.invalid"></script>',
+    "' onfocus='alert(2)' &lt;a&gt;",
+])
+def test_plasmid_html_is_inert_in_details_table_and_accessible_labels(name):
     long = pd.DataFrame({"Well": ["A1"], "Plasmid": [name], "Mass_ng": [1.25]})
     html = plate_preview_html(long)
     preview = PreviewParser(html)
-    assert not any(tag == "script" for tag, _ in preview.elements)
-    assert "&lt;script&gt;" in html
+    reference = plate_preview_html(long.assign(Plasmid="ordinary name"))
+    assert [attrs for tag, attrs in preview.elements if tag == "script"] == [{}]
+    assert html.partition("<script>")[2] == reference.partition("<script>")[2]
+    assert not any(tag == "img" or any(key.startswith("on") for key in attrs) for tag, attrs in preview.elements)
+    assert f"<td>{escape(name)}: 1.25 ng</td>" in html
+    assert f"<span>{escape(name)}: 1.25 ng</span>" in html
     assert preview.wells["A1"]["aria-label"] == f"Well A1. {name}: 1.25 ng"
+
+
+@pytest.mark.parametrize("count,last", [
+    (96, "H12"), (48, "F8"), (24, "D6"), (12, "C4"), (6, "B3"), (1, "A1"),
+])
+def test_loaded_grid_has_one_tab_stop_and_table_includes_every_well(count, last):
+    long = pd.DataFrame({"Well": [last], "Plasmid": ["Example"], "Mass_ng": [1]})
+    html = plate_preview_html(long, plate_type=count)
+    preview = PreviewParser(html)
+    assert preview.with_class("tmm-plate-grid")[0]["role"] == "grid"
+    assert sum(attrs["aria-selected"] == "true" for attrs in preview.with_class("tmm-cell")) == 1
+    assert len(preview.wells) == count
+    for well, attrs in preview.wells.items():
+        assert attrs["type"] == "button"
+        assert attrs["tabindex"] == ("0" if well == last else "-1")
+        value = "Example: 1 ng" if well == last else "No DNA"
+        assert attrs["aria-label"] == f"Well {well}. {value}"
+        assert f'<th scope="row">{well}</th><td>{value}</td>' in html
+    assert html.index("<summary>Table view") < html.index('role="grid"')
+    assert html.count('scope="col"') == 2
+    assert html.count('scope="row"') == count
+    assert f'<strong>Well {last}</strong><span>Example: 1 ng</span>' in html
+    assert not preview.with_class("tmm-well-tooltip")
+
+
+def test_default_selection_follows_visual_order_and_table_retains_group_info():
+    long = pd.DataFrame({"Well": ["B1", "A2"], "Plasmid": ["B", "A"], "Mass_ng": [1, 2]})
+    html = plate_preview_html(long, plate_type=6)
+    preview = PreviewParser(html)
+    assert preview.wells["A2"]["tabindex"] == "0"
+    assert preview.wells["B1"]["tabindex"] == "-1"
+    for well in ("A2", "B1"):
+        entries = preview.wells[well]["aria-label"].split(". ", 1)[1].replace("; ", "\n")
+        assert f'<th scope="row">{well}</th><td>{entries}</td>' in html
+        if well == "A2":
+            assert f"<strong>Well A2</strong><span>{entries}</span>" in html
 
 
 def test_96_preview_includes_full_geometry_and_ignores_outside_empty_wells():
@@ -186,7 +234,7 @@ def test_single_mass_empty_and_nonpositive_wells_have_no_markers_or_explanation(
         assert not preview.with_class("tmm-mass-explanation")
         assert all("data-mass-group" not in attrs for attrs in preview.wells.values())
         assert "tmm-well-empty" in preview.wells["A3"]["class"]
-        assert "tabindex" not in preview.wells["A3"]
+        assert preview.wells["A3"]["tabindex"] == "-1"
 
 
 def test_lt1_uses_same_shapes_with_preview_only_explanation():

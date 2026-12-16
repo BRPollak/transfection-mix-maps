@@ -158,3 +158,11 @@ def test_multiple_plate_rejects_malformed_or_wrong_type_response(run_dialog, tmp
     run_dialog.return_value = subprocess.CompletedProcess([], 0, stdout=output + "\n", stderr="")
     with pytest.raises(PlatePickerError, match="Could not read the selected plate paths"):
         choose_plate_files(str(tmp_path))
+
+
+def test_selection_timeout_is_distinct_from_unreadable_input(run_dialog, tmp_path):
+    run_dialog.side_effect = subprocess.TimeoutExpired("osascript", 300)
+    with pytest.raises(native_dialogs.PlatePickerTimeout, match="Choose plate CSVs"):
+        choose_plate_files(str(tmp_path))
+    with pytest.raises(native_dialogs.PlatePickerTimeout, match="Replace"):
+        native_dialogs.choose_plate_file(str(tmp_path))

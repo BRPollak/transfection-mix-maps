@@ -3,10 +3,26 @@
 The installed Mac app includes Python and its dependencies. These instructions
 are for working on the source or building an installer.
 
-The current source is **v1.0.5**, a source-only update. No v1.0.5 installer has
-been built or published. The available **v1.0.3** installer is self-contained
-and supports Apple Silicon Macs running macOS 14 or later. The optional build
-commands below show how to package the current source for a future release.
+The current release is **v1.1.0** for Apple Silicon Macs on macOS 14 or later.
+
+## Build the separate Mac preview
+
+Use the Apple command-line developer tools and a locked Python 3.12 environment.
+Run from the project directory with a fresh staging folder.
+
+```sh
+export UV_CACHE_DIR="$PWD/.uv-cache"
+UV_PROJECT_ENVIRONMENT=build/preview/package-env uv sync --locked --no-dev --python 3.12
+build/preview/package-env/bin/python packaging/build_macos.py \
+  --preview --bundle-only --staging dist/preview
+```
+
+Open `dist/preview/Transfection Mix Maps Preview.app` directly. The
+preview uses a distinct bundle identifier and keeps its log, preferences
+and Google connection in
+`~/Library/Application Support/Transfection Mix Maps Preview/`. It does
+not require installation. The ad hoc signature is checked during the build.
+The preview flag cannot be combined with installer or disk image output.
 
 ## Run from source
 
@@ -34,7 +50,7 @@ git diff --check
 ```
 
 The suite covers calculations, workbook exports, previews, generation and
-explicit downloads, Google connection handling, settings, native-dialog
+explicit saves, Google connection handling, settings, native-dialog
 wrappers, version consistency, and installer policy. macOS package tests require
 Apple's packaging tools. See [VALIDATION.md](VALIDATION.md) for verification
 scope and manual checks.
@@ -45,17 +61,17 @@ For source-only updates without creating even a synthetic test installer, run:
 uv run pytest -q -k 'not test_real_installer_replaces_only_app_and_requires_quit'
 ```
 
-## Build the Mac installer
+## Build the standard Mac installer
 
 Use an Apple Silicon Mac with macOS 14 or later and Apple's command-line
 developer tools. Build in an isolated environment containing the locked
 production dependencies:
 
 ```sh
-UV_PROJECT_ENVIRONMENT=build/package-env uv sync --locked --no-dev --python 3.12
-build/package-env/bin/python packaging/build_macos.py \
-  --staging build/v1.0.5/staging \
-  --pkg dist/v1.0.5/Transfection-Mix-Maps-1.0.5-arm64.pkg
+UV_PROJECT_ENVIRONMENT=build/v1.1.0/package-env uv sync --locked --no-dev --python 3.12
+build/v1.1.0/package-env/bin/python packaging/build_macos.py \
+  --staging build/v1.1.0/staging \
+  --pkg dist/v1.1.0/Transfection-Mix-Maps-1.1.0-arm64.pkg
 ```
 
 Use fresh staging and output paths for each rebuild; existing outputs are not
@@ -86,7 +102,9 @@ Keep binary installers in release assets, outside Git history.
 
 ## Source layout
 
-- `app.py`: interface and session state.
+- `app.py` manages the interface and session state.
+- `results_ui.py` displays workbook previews and per-file save progress.
+- `HELP.md` supplies both the browser and Mac help views.
 - `core.py`: parsing, calculations, and Excel layout.
 - `workflow.py`: batch validation, in-memory generation, and explicit saves.
 - `plate_formats.py`: shared plate types, geometry, and supported well coordinates.

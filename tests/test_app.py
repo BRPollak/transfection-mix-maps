@@ -29,7 +29,7 @@ def button(at, label):
 
 
 def downloads(at):
-    return [b for b in at.button if b.label.startswith("Download ")]
+    return [b for b in at.button if (b.key or "").startswith("download_")]
 
 
 def connected(monkeypatch, tmp_path, *, valid=True):
@@ -121,7 +121,7 @@ def test_changing_google_account_clears_previous_result_and_requires_sheet_refre
     assert "result_fingerprint" not in at.session_state
     assert not downloads(at)
     assert not at.error
-    assert not any("Selected Sheet:" in value.value for value in at.markdown)
+    assert not any("Selected Sheet:" in value.value for value in at.text)
     assert not button(at, "Confirm Sheet & refresh concentrations").disabled
     assert button(at, "Generate LT1 Excel mix map").disabled
 
@@ -151,7 +151,7 @@ def test_cancelled_account_change_keeps_current_account_and_result(monkeypatch, 
     assert at.session_state.result == result
     assert at.session_state.result_fingerprint == fingerprint
     assert not button(at, "Generate LT1 Excel mix map").disabled
-    assert any("Google sign-in saved" in message.value for message in at.success)
+    assert any("Google sign-in saved" in message.value for message in at.markdown)
 
 
 def test_failed_account_change_keeps_sheet_access_error_blocking_generation(monkeypatch, tmp_path):
@@ -165,7 +165,7 @@ def test_failed_account_change_keeps_sheet_access_error_blocking_generation(monk
     assert any("Cannot save sign" in error.value for error in at.error)
     assert button(at, "Generate LT1 Excel mix map").disabled
     assert "result" not in at.session_state
-    assert any("Google sign-in saved" in message.value for message in at.success)
+    assert any("Google sign-in saved" in message.value for message in at.markdown)
 
 
 def test_confirm_google_sign_in_keeps_sheet_error_until_refresh_succeeds(monkeypatch, tmp_path):
@@ -232,7 +232,8 @@ def test_preview_loads_without_google_and_clears_on_invalid_plate(monkeypatch, t
     button(at, "Choose plate CSVs…").click().run()
     assert not at.exception
     assert at.error
-    assert at.get("html")[0].proto.body == empty_preview
+    assert not at.get("html")
+    assert any("Preview unavailable" in m.value for m in at.info)
     assert button(at, "Generate LT1 Excel mix map").disabled
 
 
@@ -286,17 +287,18 @@ def test_download_saves_to_current_selected_folder_without_regenerating(monkeypa
     fingerprint = at.session_state.result_fingerprint
     assert not list(tmp_path.glob("*.xlsx"))
     assert any("generated" in message.value for message in at.success)
+    assert downloads(at)[0].label == "Save workbook for plate.csv"
     assert not any("workbook" in message.value.lower() and "saved" in message.value for message in at.success)
 
     destination = tmp_path / "Chosen workbooks"
     destination.mkdir()
     monkeypatch.setattr(native_dialogs, "choose_output_folder", Mock(return_value=str(destination)))
-    button(at, "Save Excel files to…").click().run()
+    button(at, "Choose save folder…").click().run()
     assert not at.exception
     assert at.session_state.result_fingerprint == fingerprint
     assert at.session_state.result["artifacts"][0]["bytes"] == workbook_bytes
     assert not list(destination.iterdir())
-    button(at, "Download LT1 workbook").click().run()
+    downloads(at)[0].click().run()
     assert not at.exception
     assert not at.error
     assert not at.get("download_button")
@@ -305,10 +307,11 @@ def test_download_saves_to_current_selected_folder_without_regenerating(monkeypa
     assert saved.read_bytes() == workbook_bytes
     assert any(str(saved) in caption.value for caption in at.caption)
     assert any("Workbook saved" in message.value for message in at.success)
+    assert downloads(at)[0].label == "Save another copy for plate.csv"
 
     at.run()
     assert list(destination.iterdir()) == [saved]
-    button(at, "Download LT1 workbook").click().run()
+    downloads(at)[0].click().run()
     assert not at.exception
     files = list(destination.iterdir())
     assert len(files) == 2
@@ -317,12 +320,12 @@ def test_download_saves_to_current_selected_folder_without_regenerating(monkeypa
     assert latest_save != str(saved)
     assert any(latest_save in caption.value for caption in at.caption)
     monkeypatch.setattr(native_dialogs, "choose_output_folder", Mock(return_value=str(tmp_path)))
-    button(at, "Save Excel files to…").click().run()
+    button(at, "Choose save folder…").click().run()
     assert not at.exception
     assert not list(tmp_path.glob("*.xlsx"))
     assert not any("Workbook saved" in message.value for message in at.success)
     assert at.session_state.result_fingerprint == fingerprint
-    button(at, "Download LT1 workbook").click().run()
+    downloads(at)[0].click().run()
     assert not at.exception
     assert (tmp_path / artifact["name"]).read_bytes() == workbook_bytes
     assert len(list(destination.iterdir())) == 2
@@ -333,20 +336,20 @@ def test_removed_destination_disables_download_and_new_folder_keeps_preview(monk
     destination = tmp_path / "Removed folder"
     destination.mkdir()
     monkeypatch.setattr(native_dialogs, "choose_output_folder", Mock(return_value=str(destination)))
-    button(at, "Save Excel files to…").click().run()
+    button(at, "Choose save folder…").click().run()
     button(at, "Generate LT1 Excel mix map").click().run()
     artifact = at.session_state.result["artifacts"][0]
     destination.rmdir()
-    button(at, "Download LT1 workbook").click().run()
+    downloads(at)[0].click().run()
     assert not at.exception
     assert not destination.exists()
     assert "result" in at.session_state
-    assert button(at, "Download LT1 workbook").disabled
+    assert downloads(at)[0].disabled
     assert not list(tmp_path.glob("*.xlsx"))
     monkeypatch.setattr(native_dialogs, "choose_output_folder", Mock(return_value=str(tmp_path)))
-    button(at, "Save Excel files to…").click().run()
+    button(at, "Choose save folder…").click().run()
     assert at.session_state.result["artifacts"][0]["name"] == artifact["name"]
-    button(at, "Download LT1 workbook").click().run()
+    downloads(at)[0].click().run()
     assert not at.exception
     assert not at.error
     assert (tmp_path / artifact["name"]).read_bytes() == artifact["bytes"]
@@ -381,7 +384,7 @@ def test_l2000_six_mass_groups_clear_previous_result_without_new_output(monkeypa
     button(at, "Generate L2000 Excel mix map").click().run()
     assert not at.exception
     assert "result" in at.session_state
-    button(at, "Download L2000 workbook").click().run()
+    downloads(at)[0].click().run()
     existing_outputs = {path.name: path.read_bytes() for path in tmp_path.glob("*.xlsx")}
     plate = tmp_path / "plate.csv"
     plate.write_text("Well,Plasmid,Mass (ng)\n" + "".join(
@@ -424,7 +427,7 @@ def test_old_calculation_fingerprint_clears_lt1_result_without_removing_workbook
     button(at, "Generate LT1 Excel mix map").click().run()
     assert not at.exception
     assert "result" in at.session_state
-    button(at, "Download LT1 workbook").click().run()
+    downloads(at)[0].click().run()
     existing_outputs = {path.name: path.read_bytes() for path in tmp_path.glob("*.xlsx")}
     # Recreate either the older schema or v1.0.4's exact current input schema.
     fingerprint_inputs = {
@@ -463,7 +466,7 @@ def test_mass_markers_follow_preview_plate_without_invalidating_results(monkeypa
     at.radio(key="reagent_choice").set_value(reagent).run()
     initial_preview = at.get("html")[0].proto.body
     assert all(symbol in initial_preview for symbol in BULK_MIX_SYMBOLS[:2])
-    button(at, "Save Excel files to…").click().run()
+    button(at, "Choose save folder…").click().run()
     button(at, f"Generate 2 {reagent} Excel mix maps").click().run()
     assert not at.exception
     assert not at.error
@@ -495,8 +498,8 @@ def test_plate_folder_auto_selection_manual_override_and_cancel(monkeypatch, tmp
     button(at, "Choose plate CSVs…").click().run()
     assert not at.exception
     assert sources.load_settings()["output_folder"] == str(plate_dir)
-    assert any(plate.name in m.value for m in at.markdown)
-    button(at, "Save Excel files to…").click().run()
+    assert any(plate.name in m.value for m in at.text)
+    button(at, "Choose save folder…").click().run()
     assert sources.load_settings()["output_folder"] == str(other)
     at.radio(key="reagent_choice").set_value("L2000").run()
     assert at.session_state.output_folder == str(other)
@@ -531,7 +534,7 @@ def test_missing_output_folder_blocks_download_but_allows_generation(monkeypatch
     button(at, "Generate LT1 Excel mix map").click().run()
     assert not at.exception
     assert "result" in at.session_state
-    assert button(at, "Download LT1 workbook").disabled
+    assert downloads(at)[0].disabled
     assert not missing.exists()
     assert any("Choose an existing folder" in e.value for e in at.error)
 
@@ -576,10 +579,10 @@ def test_multiple_plates_require_manual_folder_for_download_and_switch_previews(
     assert "Well B2. Example_A: 101 ng" in at.get("html")[0].proto.body
     assert "Well A1. Example_A" not in at.get("html")[0].proto.body
     monkeypatch.setattr(native_dialogs, "choose_output_folder", Mock(return_value=None))
-    button(at, "Save Excel files to…").click().run()
+    button(at, "Choose save folder…").click().run()
     assert all(b.disabled for b in downloads(at))
     monkeypatch.setattr(native_dialogs, "choose_output_folder", Mock(return_value=str(tmp_path)))
-    button(at, "Save Excel files to…").click().run()
+    button(at, "Choose save folder…").click().run()
     assert not button(at, "Generate 2 LT1 Excel mix maps").disabled
     assert len(downloads(at)) == 2
     assert all(not b.disabled for b in downloads(at))
@@ -683,7 +686,7 @@ def test_five_plate_batch_downloads_individually_and_preview_switch_keeps_result
     monkeypatch.setattr(native_dialogs, "choose_plate_files", Mock(return_value=plates))
     monkeypatch.setattr(native_dialogs, "choose_output_folder", Mock(return_value=str(tmp_path)))
     button(at, "Choose plate CSVs…").click().run()
-    button(at, "Save Excel files to…").click().run()
+    button(at, "Choose save folder…").click().run()
     button(at, "Generate 5 LT1 Excel mix maps").click().run()
     assert not at.exception
     assert not at.error
@@ -716,7 +719,7 @@ def test_batch_failure_identifies_plate_without_saving_other_workbooks(monkeypat
     monkeypatch.setattr(native_dialogs, "choose_plate_files", Mock(return_value=plates))
     monkeypatch.setattr(native_dialogs, "choose_output_folder", Mock(return_value=str(tmp_path)))
     button(at, "Choose plate CSVs…").click().run()
-    button(at, "Save Excel files to…").click().run()
+    button(at, "Choose save folder…").click().run()
     button(at, "Generate 2 LT1 Excel mix maps").click().run()
     assert not at.exception
     assert len(at.error) == 1
@@ -755,17 +758,142 @@ def test_download_failure_keeps_preview_and_allows_retry(monkeypatch, tmp_path):
     failure = PermissionError("The selected folder is read-only")
     failure.cleanup_warnings = ["Temporary file could not be removed."]
     monkeypatch.setattr(workflow, "save_artifact", Mock(side_effect=failure))
-    button(at, "Download LT1 workbook").click().run()
+    downloads(at)[0].click().run()
     assert not at.exception
     assert len(at.error) == 1
     assert "selected folder is read" in at.error[0].value
+    assert downloads(at)[0].label == "Retry save for plate.csv"
     assert any("Temporary file" in warning.value for warning in at.warning)
     assert "result" in at.session_state
     assert not any("Workbook saved" in message.value for message in at.success)
     assert not list(tmp_path.glob("*.xlsx"))
     monkeypatch.setattr(workflow, "save_artifact", original_save)
-    button(at, "Download LT1 workbook").click().run()
+    downloads(at)[0].click().run()
     assert not at.exception
     assert not at.error
     assert not at.warning
     assert (tmp_path / artifact["name"]).read_bytes() == artifact["bytes"]
+
+
+def test_setup_sign_in_and_reauthentication_are_distinct(monkeypatch, tmp_path):
+    at = start(monkeypatch, tmp_path)
+    assert at.expander[0].proto.expanded
+    assert button(at, "Sign in to Google").disabled
+    assert any("[Finish Google setup](#sheet)" in m.value for m in at.markdown)
+    status = {"state": "not_connected", "client_key": "sample", "message": "Setup complete. Sign in."}
+    monkeypatch.setattr(sources, "auth_status", lambda _: status)
+    at.run()
+    assert not at.expander[0].proto.expanded
+    assert not button(at, "Sign in to Google").disabled
+    assert any(status["message"] in m.value for m in at.info)
+    status.update(state="needs_sign_in", message="Sign in again to refresh the Sheet.")
+    at.run()
+    assert not at.expander[0].proto.expanded
+    assert any(status["message"] in m.value for m in at.info)
+    assert any("[Sign in to Google again](#sheet)" in m.value for m in at.markdown)
+
+
+def test_step_navigation_and_failed_refresh_recovery(monkeypatch, tmp_path):
+    at, snapshot = connected(monkeypatch, tmp_path)
+    nav = next(m.value for m in at.markdown if "Workflow steps" in m.value)
+    assert [h.proto.anchor for h in at.header] == ["sheet", "layout", "settings", "save"]
+    assert all(f'href="#{h.proto.anchor}"' in nav for h in at.header)
+    assert "1 selected" in nav
+    monkeypatch.setattr(sources, "refresh_google", Mock(side_effect=sources.MixMapError("Refresh failed")))
+    button(at, "Confirm Sheet & refresh concentrations").click().run()
+    assert at.error and not at.success
+    assert any("Last successful load" in m.value for m in at.caption)
+    assert any("[Retry the Sheet refresh](#sheet)" in m.value for m in at.markdown)
+    assert not any("[Choose plate CSVs](#layout)" in m.value for m in at.markdown)
+    monkeypatch.setattr(sources, "refresh_google", Mock(return_value=snapshot))
+    button(at, "Confirm Sheet & refresh concentrations").click().run()
+    assert not at.error
+    assert any("Sheet loaded" in m.value for m in at.success)
+    assert not button(at, "Generate LT1 Excel mix map").disabled
+
+
+def test_older_snapshot_action_links_and_confirmation(monkeypatch, tmp_path):
+    at, snapshot = connected(monkeypatch, tmp_path)
+    snapshot["fetched_at"] = "2020-01-01T12:00:00+00:00"
+    at.run()
+    assert button(at, "Generate LT1 Excel mix map").disabled
+    assert not at.success
+    assert any("confirm use of the saved copy](#sheet)" in m.value for m in at.markdown)
+    at.checkbox[0].check().run()
+    assert not button(at, "Generate LT1 Excel mix map").disabled
+
+
+def test_timed_out_picker_preserves_the_batch_and_unsaved_results(monkeypatch, tmp_path):
+    at, _ = connected(monkeypatch, tmp_path)
+    paths = make_plates(tmp_path)
+    chooser = Mock(return_value=paths)
+    monkeypatch.setattr(native_dialogs, "choose_plate_files", chooser)
+    button(at, "Choose plate CSVs…").click().run()
+    at.selectbox(key="preview_plate").set_value(paths[1]).run()
+    button(at, "Generate 2 LT1 Excel mix maps").click().run()
+    result = at.session_state.result
+    chooser.side_effect = native_dialogs.PlatePickerTimeout("Try again.")
+    button(at, "Choose plate CSVs…").click().run()
+    assert not at.exception and not at.error
+    assert any("unchanged" in w.value for w in at.warning)
+    assert at.selectbox(key="preview_plate").value == paths[1]
+    assert at.session_state.result is result
+    assert len(downloads(at)) == 2
+    assert not list(tmp_path.glob("*.xlsx"))
+
+
+def test_edit_one_csv_keeps_others_and_invalidates_old_results(monkeypatch, tmp_path):
+    at, _ = connected(monkeypatch, tmp_path)
+    paths = make_plates(tmp_path, 3)
+    monkeypatch.setattr(native_dialogs, "choose_plate_files", Mock(return_value=paths[:2]))
+    button(at, "Choose plate CSVs…").click().run()
+    button(at, "Generate 2 LT1 Excel mix maps").click().run()
+    first = at.session_state.plates[0]
+    picker = Mock(side_effect=[None, paths[0], paths[2]])
+    monkeypatch.setattr(native_dialogs, "choose_plate_file", picker)
+    button(at, "Replace file 2").click().run()
+    assert len(downloads(at)) == 2
+    button(at, "Replace file 2").click().run()
+    assert "already in this batch" in at.error[0].value
+    assert len(downloads(at)) == 2
+    button(at, "Replace file 2").click().run()
+    assert not at.exception and not at.error and not downloads(at)
+    assert at.session_state.plates[0] == first
+    assert at.selectbox(key="preview_plate").value == paths[2]
+    assert not at.session_state.output_folder
+    button(at, "Remove file 1").click().run()
+    assert not at.exception
+    assert [p["path"] for p in at.session_state.plates] == paths[2:]
+    assert at.session_state.output_folder == str(tmp_path)
+    assert not button(at, "Generate LT1 Excel mix map").disabled
+    button(at, "Remove file 1").click().run()
+    assert not at.session_state.plates
+    assert button(at, "Generate LT1 Excel mix map").disabled
+
+
+def test_bad_csv_can_be_replaced_without_reselecting_batch(monkeypatch, tmp_path):
+    at, _ = connected(monkeypatch, tmp_path)
+    paths = make_plates(tmp_path, 3)
+    Path(paths[0]).write_text("bad header\nno data\n")
+    monkeypatch.setattr(native_dialogs, "choose_plate_files", Mock(return_value=paths[:2]))
+    button(at, "Choose plate CSVs…").click().run()
+    assert "Replace file 1" in at.error[0].value
+    assert any("Preview unavailable" in m.value for m in at.info)
+    assert not at.get("html")
+    at.selectbox(key="preview_plate").set_value(paths[1]).run()
+    assert "Well B2. Example_A" in at.get("html")[0].proto.body
+    assert button(at, "Generate 2 LT1 Excel mix maps").disabled
+    monkeypatch.setattr(native_dialogs, "choose_plate_file", Mock(return_value=paths[2]))
+    button(at, "Replace file 1").click().run()
+    assert not at.exception and not at.error
+    assert not button(at, "Generate 2 LT1 Excel mix maps").disabled
+    assert [p["path"] for p in at.session_state.plates] == [paths[2], paths[1]]
+
+
+def test_help_contains_only_the_two_blank_template_downloads(monkeypatch, tmp_path):
+    at = start(monkeypatch, tmp_path)
+    button(at, "Help & templates").click().run()
+    assert not at.exception
+    assert [b.proto.label for b in at.get("download_button")] == [
+        "Plate layout (.csv)", "Google Sheets inventory (.xlsx)"]
+    assert not downloads(at)

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0 — December 16, 2026
+
+- Navigate between four sections with readiness indicators and links to
+  outstanding actions. Distinguish initial setup, returning sign-in and a
+  failed refresh with a saved copy.
+- Inspect the plate with the keyboard, pointer, touch or a table. Distinct
+  outlines and a persistent details panel replace color-only cues and popups.
+- Replace and remove individual CSVs. A file chooser timeout preserves the
+  selection and any generated result.
+- Save individual workbooks outside collapsed previews. Track progress by
+  destination and distinguish retrying from creating another copy.
+- Find help and both starter templates in the browser and the Mac launcher.
+  Closing the launcher offers to keep the session running. The standard
+  installer preserves the existing Google connection and preferences.
+- No changes to experimental parameters, calculation logic or workbook content.
+  The installer includes the two source updates since v1.0.3.
+
 ## 1.0.5 — October 8, 2026
 
 Source update. No v1.0.5 installer has been built or published; the available

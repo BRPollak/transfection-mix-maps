@@ -1,24 +1,26 @@
-TRANSFECTION MIX MAPS 1.0.1
+TRANSFECTION MIX MAPS 1.1.0
 Apple Silicon · macOS 14 or later
 
 Create LT1 or L2000 Excel mix maps from plate CSVs and DNA concentrations
 in Google Sheets. Python and all dependencies are included.
 
-RELEASE STATUS
-Version 1.0.1 is currently a source update. No v1.0.1 installer has been built
-or published. The available published installer remains v1.0.0; see README.md
-for its download link and BUILDING.md to run v1.0.1 from source. The installation
-steps below apply when a v1.0.1 installer is built.
+NEW IN THIS VERSION
+Use the step links to jump between sections. Move through the plate with
+the arrow keys or use Table view. Replace or remove one CSV at a time
+and track saves for each workbook in the chosen folder.
 
 INSTALL OR UPDATE
 1. Quit Transfection Mix Maps if it is running.
-2. Open Transfection-Mix-Maps-1.0.1-arm64.pkg and follow the Installer prompts.
+2. Open Transfection-Mix-Maps-1.1.0-arm64.pkg and follow the Installer prompts.
 3. Open Transfection Mix Maps from Applications.
 
 The installer replaces the app in /Applications and preserves your Google
 connection, cached concentrations, and preferences. No uninstall is needed.
-Keep the small launcher window open while working in your browser. Quit
-through that window when finished.
+
+LAUNCHER
+You can minimize the launcher while working in the browser. When closing
+the launcher window, choose Keep Running to preserve your session. Quit
+or Command-Q ends the session and discards unsaved previews.
 
 USE THE APP
 1. Expand One-time Google setup and follow its Desktop OAuth instructions.
@@ -27,10 +29,10 @@ USE THE APP
    Concentration (ng/uL) columns. Refresh it after changing stock values.
 3. Select Plate type, then choose up to five plate CSVs. The plate type applies
    to the whole batch. Select LT1 or L2000 and review the settings.
-4. Choose a save folder. One plate uses its CSV's folder automatically;
-   multiple plates require a folder selection with Save Excel files to….
+4. Review the save folder. One plate uses its CSV's folder automatically.
+   For multiple plates, choose a folder for the workbooks.
 5. Press Generate to prepare and review the maps. This does not save files.
-6. Press Download for each workbook to save it to the selected folder.
+6. Save each workbook to the selected folder.
    You can change that folder after generating. Existing files are preserved.
 
 L2000 supports up to five positive total DNA masses per plate. Prepare each
@@ -58,7 +60,7 @@ Both repeat the whole-plate recipes: prepare each bulk recipe once, then use
 its aliquots across both halves. Other plate types have one Mix Map tab.
 
 The app remembers your Google connection and preferences on this Mac.
-Select your plate CSVs again when you return. Private settings are stored at:
+Select your plate CSVs again when you return. The standard app uses
 ~/Library/Application Support/Transfection Mix Maps/local_state/
 
 MACOS SECURITY
@@ -68,6 +70,6 @@ instructions for opening an app you trust:
 https://support.apple.com/102445
 
 HELP
-For input examples and full setup instructions, see README.md. In Finder,
-choose Show Package Contents on the app, then open Contents > Resources.
-VALIDATION.md describes the verification performed.
+Press Command-? in the launcher to open Help > Mix Maps Help.
+Press Command-F to search the guide. Use the Help menu to save copies of
+the starter templates or show the launcher log in Finder.
